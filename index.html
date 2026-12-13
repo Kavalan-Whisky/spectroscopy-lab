@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>光譜實驗室 Spectroscopy Lab｜簡化 IR 與 ¹H NMR 預測</title>
+<meta name="description" content="由官能基特徵吸收預測簡化紅外線 IR 與質子 NMR 光譜的教學工具（近似範圍，非資料庫級預測）。">
+<style>
+:root{--bg:#14100b;--panel:#211a12;--panel2:#2a2116;--ink:#f5ecdd;--muted:#c4b299;--acc:#ffb454;--acc2:#ff7a59;--acc3:#7ad0c3;--line:#453723;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC","PingFang TC",sans-serif;background:radial-gradient(1100px 600px at 15% -10%,#3d2c14 0,var(--bg) 55%);color:var(--ink);line-height:1.55}
+header{padding:22px 16px 6px;max-width:1180px;margin:auto}
+h1{margin:0;font-size:clamp(1.5rem,4.5vw,2.4rem)}
+h1 .en{color:var(--acc);font-size:.55em;display:block;letter-spacing:.18em;text-transform:uppercase}
+.sub{color:var(--muted);max-width:74ch;margin:.5em 0 0}
+main{max-width:1180px;margin:auto;padding:14px 16px 30px;display:grid;gap:16px}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card h2{margin:0 0 8px;font-size:1.15rem}
+.card h2 .tag{color:var(--acc);font-size:.75em;letter-spacing:.15em;margin-right:.5em}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#171208;color:var(--ink);border-radius:999px;padding:7px 14px;transition:.15s}
+button:hover{border-color:var(--acc)}
+button[aria-pressed="true"]{background:var(--acc);color:#2a1a02;border-color:var(--acc);font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc3);outline-offset:2px}
+.tabs{display:flex;gap:8px;margin:6px 0 12px}
+.tabs button{font-size:1.02rem;padding:9px 20px}
+canvas{display:block;width:100%;height:auto;background:linear-gradient(180deg,#1d160d,#120d07);border:1px solid var(--line);border-radius:10px}
+.grid2{display:grid;gap:16px}
+@media(min-width:900px){.grid2{grid-template-columns:1.25fr .75fr}}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--acc);font-size:.82rem;letter-spacing:.05em}
+tr.off td{opacity:.38;text-decoration:line-through}
+tr.hl td{background:rgba(255,180,84,.13)}
+.tablewrap{overflow-x:auto}
+.note{color:var(--muted);font-size:.9rem}
+.warn{border-left:4px solid var(--acc2);padding:6px 12px;background:rgba(255,122,89,.09);border-radius:0 8px 8px 0}
+.groups{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0}
+.groups label{display:inline-flex;gap:6px;align-items:center;cursor:pointer;background:#171208;border:1px solid var(--line);border-radius:999px;padding:6px 12px}
+.groups input{accent-color:var(--acc);width:17px;height:17px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.stat{background:#171208;border:1px solid var(--line);border-radius:10px;padding:10px}
+.stat .k{font-size:.78rem;color:var(--muted)}
+.stat .v{font-size:1.25rem;font-weight:800;color:var(--acc)}
+.formula{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#171208;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;overflow-x:auto}
+footer{max-width:1180px;margin:auto;padding:0 16px 34px;color:var(--muted);font-size:.88rem}
+.hidden{display:none}
+.badge{display:inline-block;border:1px solid var(--acc3);color:var(--acc3);border-radius:999px;padding:0 8px;font-size:.78rem;margin-left:6px}
+</style>
+</head>
+<body>
+<header>
+<h1><span class="en">Spectroscopy Lab</span>光譜實驗室</h1>
+<p class="sub">選一個分子，依<strong>官能基特徵吸收</strong>產生簡化的紅外線（IR）透射光譜與質子核磁共振（¹H NMR）棒狀光譜，附峰歸屬表。這是教學用的近似預測，<strong>不是</strong>資料庫級或量子化學計算結果。</p>
+</header>
+<main>
+<section class="card" aria-labelledby="h-mol">
+<h2 id="h-mol"><span class="tag">01</span>選擇分子 Molecule</h2>
+<div class="btnrow" id="molBtns" role="group" aria-label="選擇預設分子"></div>
+<div class="stats">
+<div class="stat"><div class="k">分子</div><div class="v" id="molName">–</div></div>
+<div class="stat"><div class="k">分子式</div><div class="v" id="molFormula">–</div></div>
+<div class="stat"><div class="k">結構簡式</div><div class="v" id="molStruct" style="font-size:1rem">–</div></div>
+<div class="stat"><div class="k">質子總數（¹H）</div><div class="v" id="molH">–</div></div>
+</div>
+<p class="note" id="molDesc"></p>
+<h3 style="margin:14px 0 4px">官能基開關（取消勾選可隱藏該基團的 IR 吸收帶）</h3>
+<div class="groups" id="groupToggles" aria-label="官能基顯示開關"></div>
+</section>
+
+<section class="card" aria-labelledby="h-spec">
+<h2 id="h-spec"><span class="tag">02</span>光譜 Spectrum</h2>
+<div class="tabs" role="group" aria-label="切換光譜種類">
+<button id="tabIR" type="button" aria-pressed="true">IR 紅外線</button>
+<button id="tabNMR" type="button" aria-pressed="false">¹H NMR</button>
+</div>
+<div id="panelIR">
+<canvas id="irCanvas" width="900" height="420" role="img" aria-label="紅外線透射光譜圖，橫軸波數由 4000 至 500 每公分"></canvas>
+<p class="note">橫軸：波數（cm⁻¹，由左至右遞減）；縱軸：透射率 %T。吸收帶以高斯峰疊加的簡化模型繪製，峰位取特徵範圍的代表值；指紋區（&lt;1500 cm⁻¹）真實光譜遠比此複雜。</p>
+<div class="tablewrap"><table id="irTable">
+<thead><tr><th>吸收帶中心（cm⁻¹）</th><th>特徵範圍</th><th>歸屬</th><th>強度／形狀</th><th>官能基</th></tr></thead>
+<tbody></tbody></table></div>
+</div>
+<div id="panelNMR" class="hidden">
+<canvas id="nmrCanvas" width="900" height="420" role="img" aria-label="質子核磁共振棒狀光譜圖，橫軸化學位移 ppm"></canvas>
+<p class="note">橫軸：化學位移 δ（ppm，由左至右遞減，TMS = 0）；棒高 ∝ 積分值，棒群依 n+1 規則分裂（相對強度依巴斯卡三角形）。可交換質子（O–H、N–H、COOH）位置隨溶劑／濃度／溫度大幅變動，常呈寬峰，且在 D₂O 中會消失。</p>
+<div class="tablewrap"><table id="nmrTable">
+<thead><tr><th>δ（ppm，約）</th><th>積分</th><th>分裂（n+1）</th><th>歸屬</th><th>備註</th></tr></thead>
+<tbody></tbody></table></div>
+<p class="note" id="nmrSum"></p>
+</div>
+</section>
+
+<section class="card" aria-labelledby="h-ref">
+<h2 id="h-ref"><span class="tag">03</span>特徵吸收速查 Reference Ranges</h2>
+<div class="grid2">
+<div class="tablewrap"><table id="irRef">
+<thead><tr><th>IR 官能基</th><th>特徵範圍（cm⁻¹）</th><th>典型形狀</th></tr></thead><tbody></tbody></table></div>
+<div class="tablewrap"><table id="nmrRef">
+<thead><tr><th>¹H 環境</th><th>δ 範圍（ppm，約）</th></tr></thead><tbody></tbody></table></div>
+</div>
+<p class="warn note">真實光譜受溶劑、濃度、溫度、氫鍵、儀器解析度與樣品狀態影響；下表與本頁峰位皆為教科書等級的<strong>近似範圍</strong>。鑑定未知物時應與標準圖譜及多種分析方法交叉比對。</p>
+</section>
+</main>
+<footer>
+<p><strong>免責聲明 Disclaimer：</strong>本頁為教育用途的簡化模型，依官能基特徵範圍產生示意光譜，並非資料庫比對、經驗增量法或量子化學預測；峰位、強度與分裂皆經簡化（例如芳香環質子以多重峰概括、忽略長程耦合與二級效應）。不得作為化學鑑定、醫療、工業品管或研究結論的依據。</p>
+</footer>
+<script>
+"use strict";
+/* ---------- data ---------- */
+/* IR peak: c=center cm-1, range=[lo,hi], i=intensity 0..1 (depth), w=width sigma cm-1,
+   label, group, shape */
+function P(c,lo,hi,i,w,label,group,shape){return{c:c,range:[lo,hi],i:i,w:w,label:label,group:group,shape:shape};}
+/* NMR signal: shift ppm, h=integration, n=equivalent neighbours (null=multiplet),
+   label, exch=exchangeable, broad */
+function S(shift,h,n,label,exch,broad){return{shift:shift,h:h,n:n,label:label,exch:!!exch,broad:!!broad};}
+var MOLECULES={
+ ethanol:{name:"乙醇",en:"Ethanol",formula:"C₂H₆O",struct:"CH₃–CH₂–OH",totalH:6,
+  desc:"最經典的醇類範例：IR 有寬大的 O–H 吸收與 C–O 伸縮；NMR 為 CH₃ 三重峰、CH₂ 四重峰，外加可交換的 OH。",
+  ir:[P(3350,3200,3550,0.75,140,"O–H 伸縮（氫鍵）","羥基 O–H","寬、強"),
+      P(2970,2850,3000,0.45,35,"C–H 伸縮（sp³）","烷基 C–H","中"),
+      P(1450,1350,1470,0.3,25,"C–H 彎曲","烷基 C–H","中"),
+      P(1050,1000,1100,0.7,30,"C–O 伸縮（一級醇）","C–O","強")],
+  nmr:[S(3.65,2,3,"–CH₂–O"),S(2.6,1,0,"–OH",true,true),S(1.2,3,2,"CH₃–")]},
+ acetic:{name:"乙酸",en:"Acetic Acid",formula:"C₂H₄O₂",struct:"CH₃–COOH",totalH:4,
+  desc:"羧酸範例：O–H 因強氫鍵（二聚體）成為極寬吸收，疊在 C–H 區；C=O 約 1710 cm⁻¹；COOH 質子在 NMR 出現在很低場（約 11–12 ppm）。",
+  ir:[P(3000,2500,3300,0.7,260,"O–H 伸縮（羧酸二聚體，極寬）","羧基 O–H","極寬、強"),
+      P(1710,1700,1725,0.9,28,"C=O 伸縮（羧酸）","羰基 C=O","強、尖"),
+      P(1410,1350,1450,0.35,25,"O–H 彎曲／C–H 彎曲","羧基 O–H","中"),
+      P(1280,1210,1320,0.6,30,"C–O 伸縮","C–O","強")],
+  nmr:[S(11.4,1,0,"–COOH",true,true),S(2.1,3,0,"CH₃–C(=O)–")]},
+ acetone:{name:"丙酮",en:"Acetone",formula:"C₃H₆O",struct:"CH₃–CO–CH₃",totalH:6,
+  desc:"酮類範例：IR 只有強而尖的 C=O（約 1715 cm⁻¹），沒有 O–H 寬峰；兩個 CH₃ 等價，NMR 只有一支 6H 單峰。",
+  ir:[P(3000,2900,3100,0.3,30,"C–H 伸縮（sp³）","烷基 C–H","弱–中"),
+      P(1715,1705,1725,0.95,24,"C=O 伸縮（酮）","羰基 C=O","極強、尖"),
+      P(1360,1350,1380,0.45,20,"CH₃ 對稱彎曲","烷基 C–H","中")],
+  nmr:[S(2.1,6,0,"(CH₃)₂C=O，兩甲基等價")]},
+ ethylacetate:{name:"乙酸乙酯",en:"Ethyl Acetate",formula:"C₄H₈O₂",struct:"CH₃–COO–CH₂–CH₃",totalH:8,
+  desc:"酯類範例：C=O 較酮類略高（約 1735 cm⁻¹），另有強 C–O 吸收；NMR 三組訊號，OCH₂ 因接氧而移向低場並與 CH₃ 互相耦合。",
+  ir:[P(2980,2850,3000,0.4,35,"C–H 伸縮（sp³）","烷基 C–H","中"),
+      P(1735,1730,1750,0.95,24,"C=O 伸縮（酯）","羰基 C=O","極強、尖"),
+      P(1240,1160,1300,0.8,35,"C–O 伸縮（酯）","C–O","強"),
+      P(1040,1000,1100,0.5,28,"C–O 伸縮","C–O","中–強")],
+  nmr:[S(4.12,2,3,"–O–CH₂–"),S(2.05,3,0,"CH₃–C(=O)–"),S(1.26,3,2,"–CH₂–CH₃")]},
+ benzene:{name:"苯",en:"Benzene",formula:"C₆H₆",struct:"C₆H₆（芳香環）",totalH:6,
+  desc:"芳香族基準：sp² C–H 略高於 3000 cm⁻¹，環 C=C 約 1600/1500 cm⁻¹；6 個質子全等價，NMR 為 7.36 ppm 單峰。",
+  ir:[P(3060,3000,3100,0.35,25,"C–H 伸縮（sp²，芳香）","芳香 C–H","中"),
+      P(1600,1580,1620,0.4,18,"環 C=C 伸縮","芳香環 C=C","中"),
+      P(1500,1470,1520,0.5,18,"環 C=C 伸縮","芳香環 C=C","中–強"),
+      P(690,660,710,0.8,20,"C–H 面外彎曲（單取代／苯）","芳香 C–H","強")],
+  nmr:[S(7.36,6,0,"芳香環 H（全等價）")]},
+ toluene:{name:"甲苯",en:"Toluene",formula:"C₇H₈",struct:"C₆H₅–CH₃",totalH:8,
+  desc:"單取代芳香族：環上 5H 呈多重峰（簡化表示），苄位 CH₃ 為 2.34 ppm 單峰；IR 可見 sp² 與 sp³ C–H 並存。",
+  ir:[P(3060,3000,3100,0.35,25,"C–H 伸縮（sp²，芳香）","芳香 C–H","中"),
+      P(2920,2850,2960,0.4,30,"C–H 伸縮（sp³，甲基）","烷基 C–H","中"),
+      P(1600,1580,1620,0.4,18,"環 C=C 伸縮","芳香環 C=C","中"),
+      P(1500,1470,1520,0.5,18,"環 C=C 伸縮","芳香環 C=C","中–強"),
+      P(730,690,770,0.75,22,"C–H 面外彎曲（單取代）","芳香 C–H","強")],
+  nmr:[S(7.15,5,null,"芳香環 H（多重峰，簡化）"),S(2.34,3,0,"苄位 CH₃")]},
+ phenol:{name:"苯酚",en:"Phenol",formula:"C₆H₆O",struct:"C₆H₅–OH",totalH:6,
+  desc:"酚類範例：兼具芳香環與 O–H；C–O 約 1220 cm⁻¹（高於脂肪醇）。OH 質子為可交換寬峰，位置變化大。",
+  ir:[P(3350,3200,3550,0.7,130,"O–H 伸縮（酚，氫鍵）","羥基 O–H","寬、強"),
+      P(3060,3000,3100,0.3,25,"C–H 伸縮（sp²，芳香）","芳香 C–H","中"),
+      P(1600,1580,1620,0.45,18,"環 C=C 伸縮","芳香環 C=C","中"),
+      P(1500,1470,1520,0.55,18,"環 C=C 伸縮","芳香環 C=C","中–強"),
+      P(1220,1180,1260,0.7,28,"C–O 伸縮（酚）","C–O","強"),
+      P(690,680,720,0.75,20,"C–H 面外彎曲（單取代）","芳香 C–H","強")],
+  nmr:[S(6.9,5,null,"芳香環 H（多重峰，簡化）"),S(5.5,1,0,"酚 –OH",true,true)]},
+ aniline:{name:"苯胺",en:"Aniline",formula:"C₆H₇N",struct:"C₆H₅–NH₂",totalH:7,
+  desc:"一級胺範例：N–H 伸縮在 3300–3500 cm⁻¹ 出現「雙峰」（對稱＋反對稱），與醇的單一寬峰不同；NH₂ 質子為可交換寬峰。",
+  ir:[P(3440,3400,3500,0.5,35,"N–H 伸縮（反對稱，一級胺）","胺基 N–H","中、雙峰之一"),
+      P(3360,3300,3400,0.5,35,"N–H 伸縮（對稱，一級胺）","胺基 N–H","中、雙峰之一"),
+      P(3060,3000,3100,0.3,25,"C–H 伸縮（sp²，芳香）","芳香 C–H","中"),
+      P(1620,1600,1650,0.55,22,"N–H 彎曲／環 C=C","胺基 N–H","中–強"),
+      P(1500,1470,1520,0.5,18,"環 C=C 伸縮","芳香環 C=C","中–強"),
+      P(1280,1250,1340,0.6,28,"C–N 伸縮（芳香胺）","C–N","強")],
+  nmr:[S(6.7,5,null,"芳香環 H（多重峰，簡化）"),S(3.6,2,0,"–NH₂",true,true)]},
+ acetamide:{name:"乙醯胺",en:"Acetamide",formula:"C₂H₅NO",struct:"CH₃–CONH₂",totalH:5,
+  desc:"一級醯胺範例：N–H 雙峰＋C=O 約 1650 cm⁻¹（醯胺 I 帶，低於酮／酯）。因 C–N 部分雙鍵性質受限旋轉，NH₂ 兩個質子不等價，NMR 出現兩個寬峰。",
+  ir:[P(3350,3300,3400,0.55,45,"N–H 伸縮（反對稱，一級醯胺）","醯胺 N–H","中–強、雙峰之一"),
+      P(3180,3100,3250,0.5,50,"N–H 伸縮（對稱，一級醯胺）","醯胺 N–H","中、雙峰之一"),
+      P(1650,1630,1690,0.9,30,"C=O 伸縮（醯胺 I 帶）","羰基 C=O","極強"),
+      P(1620,1600,1640,0.5,24,"N–H 彎曲（醯胺 II 帶）","醯胺 N–H","中–強"),
+      P(1400,1360,1430,0.4,22,"C–N 伸縮／CH₃ 彎曲","C–N","中")],
+  nmr:[S(7.3,1,0,"–CONH₂（其一，受限旋轉）",true,true),
+       S(5.6,1,0,"–CONH₂（其二，受限旋轉）",true,true),
+       S(2.0,3,0,"CH₃–C(=O)–")]}
+};
+var ORDER=["ethanol","acetic","acetone","ethylacetate","benzene","toluene","phenol","aniline","acetamide"];
+var IR_REFERENCE=[
+ ["醇／酚 O–H",3200,3550,"寬、強"],["羧酸 O–H",2500,3300,"極寬、強"],
+ ["一級胺／醯胺 N–H",3100,3500,"雙峰"],["C–H（sp²，>3000）",3000,3100,"中"],
+ ["C–H（sp³，<3000）",2850,3000,"中"],["C≡N 腈",2210,2260,"中、尖"],
+ ["C=O 酯",1730,1750,"極強、尖"],["C=O 酮",1705,1725,"極強、尖"],
+ ["C=O 羧酸",1700,1725,"強、尖"],["C=O 醯胺（I 帶）",1630,1690,"極強"],
+ ["芳香環 C=C",1470,1620,"中（常成對）"],["C–O（醇／酯／酚）",1000,1300,"強"]];
+var NMR_REFERENCE=[
+ ["烷基 CH₃–C",0.7,1.3],["烷基 CH₂",1.2,1.7],["烯丙位／苄位",1.6,2.7],
+ ["CH₃–C=O（酮／酯／醯胺）",2.0,2.2],["–CH₂–N／–CH₂–O（醚）",3.3,3.9],
+ ["–O–CH₂–（酯）",4.0,4.3],["烯烴 =CH–",4.5,6.5],["芳香環 Ar–H",6.5,8.5],
+ ["醛 –CHO",9.0,10.0],["羧酸 –COOH",10.5,12.5],
+ ["O–H／N–H（可交換）",0.5,8.0]];
+/* ---------- pure logic ---------- */
+var MULT_NAMES=["單峰 singlet","雙峰 doublet","三重峰 triplet","四重峰 quartet",
+ "五重峰 quintet","六重峰 sextet","七重峰 septet","八重峰 octet"];
+function multiplicity(n){
+  if(n===null||n===undefined)return{peaks:null,name:"多重峰 multiplet"};
+  return{peaks:n+1,name:MULT_NAMES[n]||((n+1)+" 重峰")};
+}
+function binomialRow(n){
+  var row=[1],i,j;
+  for(i=0;i<n;i++){var next=[1];
+    for(j=1;j<row.length;j++)next.push(row[j-1]+row[j]);
+    next.push(1);row=next;}
+  return row;
+}
+function groupsOf(molId){
+  var seen=[],m=MOLECULES[molId];
+  m.ir.forEach(function(p){if(seen.indexOf(p.group)<0)seen.push(p.group);});
+  return seen;
+}
+function activePeaks(molId,enabled){
+  return MOLECULES[molId].ir.filter(function(p){
+    return !enabled||enabled[p.group]!==false;});
+}
+/* simplified IR transmittance % at wavenumber wn */
+function irTransmittance(molId,wn,enabled){
+  var depth=0;
+  activePeaks(molId,enabled).forEach(function(p){
+    var d=(wn-p.c)/p.w;
+    depth+=p.i*Math.exp(-0.5*d*d);
+  });
+  return Math.max(2,100-92*Math.min(1,depth));
+}
+function nmrIntegrationSum(molId){
+  return MOLECULES[molId].nmr.reduce(function(s,x){return s+x.h;},0);
+}
+function exchangeableH(molId){
+  return MOLECULES[molId].nmr.reduce(function(s,x){return s+(x.exch?x.h:0);},0);
+}
+</script>
+<script>
+"use strict";
+/* ---------- UI / rendering ---------- */
+var $=function(id){return document.getElementById(id);};
+var state={molecule:"ethanol",mode:"ir",enabled:{}};
+function resetEnabled(){
+  state.enabled={};
+  groupsOf(state.molecule).forEach(function(g){state.enabled[g]=true;});
+}
+function fitCanvas(cv){
+  var dpr=window.devicePixelRatio||1,rect=cv.getBoundingClientRect();
+  var w=Math.max(300,rect.width||cv.width),h=Math.round(w*0.467);
+  cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
+  cv.style.height=h+"px";
+  return{w:cv.width,h:cv.height,dpr:dpr};
+}
+function getCtx(cv){try{return cv.getContext("2d");}catch(e){return null;}}
+function drawIR(){
+  var cv=$("irCanvas"),size=fitCanvas(cv),ctx=getCtx(cv);
+  if(!ctx)return;
+  var m=MOLECULES[state.molecule];
+  ctx.clearRect(0,0,size.w,size.h);
+  var L=52*size.dpr,R=size.w-16*size.dpr,T=26*size.dpr,B=size.h-40*size.dpr;
+  function X(wn){return L+(4000-wn)/(4000-500)*(R-L);}
+  function Y(t){return T+(100-t)/100*(B-T);}
+  ctx.font=(11*size.dpr)+"px system-ui,sans-serif";
+  ctx.strokeStyle="rgba(196,178,153,.25)";ctx.fillStyle="#c4b299";ctx.lineWidth=1;
+  [4000,3500,3000,2500,2000,1500,1000,500].forEach(function(wn){
+    ctx.beginPath();ctx.moveTo(X(wn),T);ctx.lineTo(X(wn),B);ctx.stroke();
+    ctx.fillText(String(wn),X(wn)-14*size.dpr,B+16*size.dpr);});
+  [0,25,50,75,100].forEach(function(t){
+    ctx.beginPath();ctx.moveTo(L,Y(t));ctx.lineTo(R,Y(t));ctx.stroke();
+    ctx.fillText(t+"%",8*size.dpr,Y(t)+4*size.dpr);});
+  /* fingerprint shading */
+  ctx.fillStyle="rgba(122,208,195,.07)";
+  ctx.fillRect(X(1500),T,X(500)-X(1500),B-T);
+  ctx.fillStyle="#7ad0c3";
+  ctx.fillText("指紋區 fingerprint",X(1450),T+14*size.dpr);
+  ctx.fillStyle="#f5ecdd";
+  ctx.fillText(m.name+" "+m.en+" — IR（簡化模型）",L,16*size.dpr);
+  ctx.fillText("波數 cm⁻¹ →",R-76*size.dpr,B+32*size.dpr);
+  /* spectrum curve */
+  ctx.beginPath();
+  for(var wn=4000;wn>=500;wn-=5){
+    var x=X(wn),y=Y(irTransmittance(state.molecule,wn,state.enabled));
+    if(wn===4000)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  }
+  ctx.strokeStyle="#ffb454";ctx.lineWidth=Math.max(1.6,size.dpr*1.8);ctx.stroke();
+  ctx.lineTo(X(500),Y(0));ctx.lineTo(X(4000),Y(0));ctx.closePath();
+  ctx.fillStyle="rgba(255,180,84,.10)";ctx.fill();
+  /* peak labels */
+  ctx.font=(10.5*size.dpr)+"px system-ui,sans-serif";
+  activePeaks(state.molecule,state.enabled).forEach(function(p,i){
+    var x=X(p.c),y=Y(irTransmittance(state.molecule,p.c,state.enabled));
+    ctx.strokeStyle="rgba(255,122,89,.7)";ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,Math.max(T,y-26*size.dpr));ctx.stroke();
+    ctx.fillStyle="#ff9d85";
+    var label=p.c+" "+p.label.split("（")[0];
+    ctx.fillText(label,Math.min(x-8*size.dpr,R-110*size.dpr),
+      Math.max(T+10*size.dpr,y-30*size.dpr)-(i%2)*12*size.dpr);
+  });
+}
+function drawNMR(){
+  var cv=$("nmrCanvas"),size=fitCanvas(cv),ctx=getCtx(cv);
+  if(!ctx)return;
+  var m=MOLECULES[state.molecule];
+  ctx.clearRect(0,0,size.w,size.h);
+  var L=40*size.dpr,R=size.w-16*size.dpr,T=30*size.dpr,B=size.h-42*size.dpr;
+  var maxPpm=13;
+  function X(ppm){return L+(maxPpm-ppm)/maxPpm*(R-L);}
+  ctx.font=(11*size.dpr)+"px system-ui,sans-serif";
+  ctx.strokeStyle="rgba(196,178,153,.25)";ctx.fillStyle="#c4b299";ctx.lineWidth=1;
+  for(var ppm=0;ppm<=12;ppm++){
+    ctx.beginPath();ctx.moveTo(X(ppm),T);ctx.lineTo(X(ppm),B);ctx.stroke();
+    ctx.fillText(String(ppm),X(ppm)-3*size.dpr,B+16*size.dpr);}
+  ctx.strokeStyle="rgba(245,236,221,.6)";
+  ctx.beginPath();ctx.moveTo(L,B);ctx.lineTo(R,B);ctx.stroke();
+  ctx.fillStyle="#f5ecdd";
+  ctx.fillText(m.name+" "+m.en+" — ¹H NMR（簡化棒狀圖，δ / ppm）",L,16*size.dpr);
+  var maxH=Math.max.apply(null,m.nmr.map(function(s){return s.h;}));
+  m.nmr.forEach(function(s){
+    var baseH=(B-T-34*size.dpr)*(0.25+0.75*s.h/maxH);
+    var color=s.exch?"#7ad0c3":"#ffb454";
+    ctx.strokeStyle=color;ctx.fillStyle=color;
+    ctx.lineWidth=Math.max(2,size.dpr*2.4);
+    if(s.n===null){ /* multiplet: cluster of sticks */
+      for(var i=0;i<7;i++){
+        var off=(i-3)*0.07,hgt=baseH*(0.45+0.55*Math.exp(-Math.pow(i-3,2)/4));
+        ctx.beginPath();ctx.moveTo(X(s.shift+off),B);
+        ctx.lineTo(X(s.shift+off),B-hgt);ctx.stroke();}
+    }else{
+      var row=binomialRow(s.n),maxRow=Math.max.apply(null,row);
+      var spacing=s.broad?0.05:0.09;
+      row.forEach(function(v,i){
+        var off=(i-(row.length-1)/2)*spacing;
+        var hgt=baseH*(0.35+0.65*v/maxRow);
+        ctx.beginPath();ctx.moveTo(X(s.shift+off),B);
+        ctx.lineTo(X(s.shift+off),B-hgt);ctx.stroke();});
+    }
+    ctx.font="bold "+(12*size.dpr)+"px system-ui,sans-serif";
+    ctx.fillText(s.h+"H",X(s.shift)-9*size.dpr,B-baseH-18*size.dpr);
+    ctx.font=(10.5*size.dpr)+"px system-ui,sans-serif";
+    ctx.fillText(s.shift.toFixed(2),X(s.shift)-13*size.dpr,B-baseH-4*size.dpr);
+    if(s.exch)ctx.fillText("可交換",X(s.shift)-16*size.dpr,B+30*size.dpr);
+  });
+}
+function renderTables(){
+  var m=MOLECULES[state.molecule];
+  var tb=document.querySelector("#irTable tbody");tb.innerHTML="";
+  m.ir.forEach(function(p){
+    var tr=document.createElement("tr");
+    if(state.enabled[p.group]===false)tr.className="off";
+    tr.innerHTML="<td><b>"+p.c+"</b></td><td>"+p.range[0]+"–"+p.range[1]+
+      "</td><td>"+p.label+"</td><td>"+p.shape+"</td><td>"+p.group+"</td>";
+    tb.appendChild(tr);
+  });
+  var nb=document.querySelector("#nmrTable tbody");nb.innerHTML="";
+  m.nmr.forEach(function(s){
+    var mult=multiplicity(s.n);
+    var tr=document.createElement("tr");
+    tr.innerHTML="<td><b>"+s.shift.toFixed(2)+"</b></td><td>"+s.h+"H</td><td>"+
+      (s.n===null?"多重峰 m（芳香環，簡化）":
+        mult.name+"（n="+s.n+"，"+mult.peaks+" 支）")+
+      "</td><td>"+s.label+"</td><td>"+
+      (s.exch?"可交換質子：位置多變、寬峰，D₂O 中消失":"")+
+      (s.broad&&!s.exch?"寬峰":"")+"</td>";
+    nb.appendChild(tr);
+  });
+  var sum=nmrIntegrationSum(state.molecule),ex=exchangeableH(state.molecule);
+  $("nmrSum").textContent="積分總和 = "+sum+"H，分子式質子數 = "+m.totalH+"H"+
+    (ex>0?"（其中可交換質子 "+ex+"H 已計入；若在 D₂O 中量測，積分將少 "+ex+"H）":"（無可交換質子）")+"。";
+}
+function renderGroups(){
+  var wrap=$("groupToggles");wrap.innerHTML="";
+  groupsOf(state.molecule).forEach(function(g){
+    var lab=document.createElement("label");
+    var cb=document.createElement("input");
+    cb.type="checkbox";cb.checked=state.enabled[g]!==false;
+    cb.setAttribute("aria-label","顯示 "+g+" 的 IR 吸收帶");
+    cb.addEventListener("change",function(){
+      state.enabled[g]=cb.checked;drawIR();renderTables();});
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(g));
+    wrap.appendChild(lab);
+  });
+}
+function selectMolecule(id){
+  if(!MOLECULES[id])return;
+  state.molecule=id;resetEnabled();
+  var m=MOLECULES[id];
+  Array.prototype.forEach.call($("molBtns").children,function(b){
+    b.setAttribute("aria-pressed",b.dataset.id===id?"true":"false");});
+  $("molName").textContent=m.name+" "+m.en;
+  $("molFormula").textContent=m.formula;
+  $("molStruct").textContent=m.struct;
+  $("molH").textContent=m.totalH+" H";
+  $("molDesc").textContent=m.desc;
+  renderGroups();renderTables();drawIR();drawNMR();
+}
+function setMode(mode){
+  state.mode=mode;
+  $("tabIR").setAttribute("aria-pressed",mode==="ir"?"true":"false");
+  $("tabNMR").setAttribute("aria-pressed",mode==="nmr"?"true":"false");
+  $("panelIR").classList.toggle("hidden",mode!=="ir");
+  $("panelNMR").classList.toggle("hidden",mode!=="nmr");
+  if(mode==="ir")drawIR();else drawNMR();
+}
+function init(){
+  var wrap=$("molBtns");
+  ORDER.forEach(function(id){
+    var b=document.createElement("button");
+    b.type="button";b.dataset.id=id;
+    b.textContent=MOLECULES[id].name+" "+MOLECULES[id].en;
+    b.setAttribute("aria-pressed","false");
+    b.addEventListener("click",function(){selectMolecule(id);});
+    wrap.appendChild(b);
+  });
+  var rb=document.querySelector("#irRef tbody");
+  IR_REFERENCE.forEach(function(r){
+    var tr=document.createElement("tr");
+    tr.innerHTML="<td>"+r[0]+"</td><td>"+r[1]+"–"+r[2]+"</td><td>"+r[3]+"</td>";
+    rb.appendChild(tr);});
+  var nb=document.querySelector("#nmrRef tbody");
+  NMR_REFERENCE.forEach(function(r){
+    var tr=document.createElement("tr");
+    tr.innerHTML="<td>"+r[0]+"</td><td>"+r[1]+"–"+r[2]+"</td>";
+    nb.appendChild(tr);});
+  $("tabIR").addEventListener("click",function(){setMode("ir");});
+  $("tabNMR").addEventListener("click",function(){setMode("nmr");});
+  window.addEventListener("resize",function(){
+    if(state.mode==="ir")drawIR();else drawNMR();});
+  selectMolecule("ethanol");
+  setMode("ir");
+}
+window.__app={
+  MOLECULES:MOLECULES,ORDER:ORDER,state:state,
+  IR_REFERENCE:IR_REFERENCE,NMR_REFERENCE:NMR_REFERENCE,
+  multiplicity:multiplicity,binomialRow:binomialRow,
+  groupsOf:groupsOf,activePeaks:activePeaks,
+  irTransmittance:irTransmittance,
+  nmrIntegrationSum:nmrIntegrationSum,exchangeableH:exchangeableH,
+  selectMolecule:selectMolecule,setMode:setMode
+};
+init();
+</script>
+</body>
+</html>
